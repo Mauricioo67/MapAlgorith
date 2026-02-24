@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Algo-Navigator - Santa Cruz</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --sidebar-bg: rgba(30, 41, 59, 0.85);
+            /* Glassmorphism ready */
+            --accent-green: #2ecc71;
+            --accent-red: #e74c3c;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --input-bg: rgba(255, 255, 255, 0.08);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --sidebar-width: 320px;
+        }
+
+        * {
+            box-sizing: border-box;
+            transition: background 0.3s ease, border-color 0.3s ease;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            color: var(--text-light);
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--sidebar-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 3000;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .sidebar.hidden {
+            transform: translateX(-100%);
+            position: absolute;
+        }
+
+        /* Toggle Button */
+        #toggle-sidebar {
+            position: fixed;
+            left: 20px;
+            bottom: 20px;
+            z-index: 4000;
+            background: var(--accent-green);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            transition: 0.3s;
+        }
+
+        #toggle-sidebar:hover {
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        .sidebar-section {
+            margin-bottom: 24px;
+        }
+
+        .label-small {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: block;
+            letter-spacing: 0.05em;
+        }
+
+        select,
+        .btn-locations {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-light);
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select:focus-visible {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.2);
+        }
+
+        .slider-container {
+            margin-top: 15px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+        }
+
+        .style-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .color-preview {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--input-bg);
+            padding: 10px;
+            border-radius: 8px;
+            flex-grow: 1;
+        }
+
+        .color-box {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .color-text {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .shortcuts {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: var(--input-bg);
+            padding: 12px;
+            border-radius: 10px;
+        }
+
+        .shortcut-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .shortcut-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .key {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: var(--text-light);
+            font-weight: 700;
+            font-size: 0.7rem;
+        }
+
+        /* MAIN */
+        .main-content {
+            flex-grow: 1;
+            position: relative;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-dark);
+            z-index: 1;
+        }
+
+        .playback-panel {
+            position: absolute;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            min-width: 450px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .play-btn {
+            background: var(--accent-green);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.3s;
+            color: white;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+        }
+
+        .play-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(46, 204, 113, 0.5);
+        }
+
+        .clear-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-light);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .clear-btn:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--text-muted);
+        }
+
+        #bottom-brand {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            text-align: center;
+            z-index: 2000;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        .brand-text {
+            color: var(--text-light);
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: 0.2em;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 11, 14, 0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+        }
+
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 5px solid #FFF;
+            border-bottom-color: #2ecc71;
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+
+        @keyframes rotation {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar" id="sidebar-menu">
+        <div class="sidebar-section">
+            <span class="label-small">Algorithms</span>
+            <select id="algo-type" aria-label="Select Pathfinding Algorithm">
+                <option value="astar">A* algorithm</option>
+                <option value="bfs">BFS algorithm</option>
+                <option value="dfs">DFS algorithm</option>
+            </select>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="slider-container">
+                <div class="slider-header"><span>Animation speed</span></div>
+                <input type="range" id="anim-speed" min="1" max="100" value="70" aria-label="Adjust animation speed">
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <span class="label-small">Street Network</span>
+            <button id="sync-btn" class="play-btn"
+                style="width:100%; border-radius:12px; height:45px; margin-bottom:10px;">
+                <span>SYNC CURRENT AREA</span>
+            </button>
+            <div id="res-val" class="label-small" style="text-transform:none; opacity:0.6; font-size:10px;">No streets
+                loaded yet.</div>
+            <div class="label-small" style="text-transform:none; opacity:0.4; font-size:9px; margin-top:5px;">Zoom in
+                and sync to update the network.</div>
+        </div>
+
+        <div class="sidebar-section">
+            <span class="label-small">Styles</span>
+            <div class="label-small" style="text-transform:none;">Start node color</div>
+            <div class="style-item">
+                <div class="color-preview">
+                    <div class="color-box" style="background:#2ecc71"></div><span class="color-text">#2ECC71</span>
+                </div>
+            </div>
+
+            <div class="label-small" style="text-transform:none;">Traversed path color</div>
+            <div class="style-item">
+                <div class="color-preview">
+                    <div class="color-box" style="background:rgba(46, 204, 113, 0.4)"></div><span
+                        class="color-text">Green (Reference)</span>
+                </div>
+            </div>
+
+            <div class="label-small" style="text-transform:none;">Shortest route color</div>
+            <div class="style-item">
+                <div class="color-preview">
+                    <div class="color-box" style="background:#e74c3c"></div><span class="color-text">#E74C3C</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <span class="label-small">Shortcuts</span>
+            <div class="shortcuts">
+                <div class="shortcut-item"><span>CLIC</span><span class="key">Set Origin / Dest</span></div>
+                <div class="shortcut-item"><span>R</span><span class="key">Reset Map</span></div>
+                <div class="shortcut-item"><span>M</span><span class="key">Toggle Menu</span></div>
+            </div>
+        </div>
+    </div>
+
+    <button id="toggle-sidebar" aria-label="Toggle Navigation Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+    </button>
+
+    <div class="main-content">
+        <div class="playback-panel" role="region" aria-label="Simulation Playback Control">
+            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">Control</span>
+            <input type="range" id="anim-progress" value="0" style="flex:1;" aria-label="Simulation progress bar">
+            <button id="play-btn" class="play-btn" aria-label="Play or Pause simulation">
+                <svg id="play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z" />
+                </svg>
+                <svg id="pause-icon" style="display:none" width="18" height="18" viewBox="0 0 24 24"
+                    fill="currentColor">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                </svg>
+            </button>
+            <button id="clear-btn" class="clear-btn">RESET</button>
+        </div>
+
+        <div id="map"></div>
+        <div id="bottom-brand">
+            <div class="brand-text">SANTA CRUZ<br>DE LA SIERRA</div>
+        </div>
+
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script>
+            const map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([-17.7833, -63.1821], 16); // Zoom más cercano para callejero real
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            function refreshMapSize() { map.invalidateSize(); }
+            window.addEventListener('resize', refreshMapSize);
+            setTimeout(refreshMapSize, 500);
+
+            let streetGraph = {}; // { nodeId: { lat, lng, neighbors: [ {toId, weight, geometry} ] } }
+            let explorationLayers = L.layerGroup().addTo(map);
+            let pathLayer = L.layerGroup().addTo(map);
+            let backgroundStreets = L.layerGroup().addTo(map);
+            let boundaryLayer = L.layerGroup().addTo(map); // Para el Bounding Box
+
+            let startNode = null;
+            let endNode = null;
+            let lastBBox = null;
+            let explorationOrder = [];
+            let explorationEdges = {}; // Corregido: Inicializar como objeto
+            let finalPath = [];
+            let reachableNodes = new Set(); // Nuevo: Set de nodos alcanzables desde origen
+            let isRunning = false;
+            let animationTimer = null;
+            let currentIndex = 0;
+
+            // --- OSM DATA FETCHING (OVERPASS) ---
+            async function fetchRealStreets() {
+                if (map.getZoom() < 12) {
+                    alert("Por favor, acércate un poco más (Zoom 12+) para cargar un área tan grande.");
+                    return;
+                }
+
+                const loadingMsg = document.createElement('div');
+                loadingMsg.id = 'loading-overlay';
+                loadingMsg.innerHTML = '<div class="loader"></div><div style="margin-top:10px">Sincronizando Gran Área de Santa Cruz...</div>';
+                document.body.appendChild(loadingMsg);
+
+                clearMap();
+                backgroundStreets.clearLayers();
+                boundaryLayer.clearLayers();
+
+                // Padded BBox: Añadir 10% de margen extra
+                let bounds = map.getBounds();
+                const latPad = (bounds.getNorth() - bounds.getSouth()) * 0.1;
+                const lngPad = (bounds.getEast() - bounds.getWest()) * 0.1;
+
+                const paddedBounds = L.latLngBounds(
+                    [bounds.getSouth() - latPad, bounds.getWest() - lngPad],
+                    [bounds.getNorth() + latPad, bounds.getEast() + lngPad]
+                );
+
+                lastBBox = paddedBounds;
+                const bbox = `${paddedBounds.getSouth()},${paddedBounds.getWest()},${paddedBounds.getNorth()},${paddedBounds.getEast()}`;
+
+                // Dibujar Bounding Box expandido
+                L.rectangle(paddedBounds, {
+                    color: "#2ecc71", weight: 2, fillOpacity: 0.03, dashArray: '10, 15', interactive: false
+                }).addTo(boundaryLayer);
+
+                // Timeout incrementado a 60s para áreas grandes
+                const query = `[out:json][timeout:60];(way["highway"]["highway"!~"footway|cycleway|path|steps|track"](${bbox}););out body;>;out skel qt;`;
+                const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
+
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error("API Timeout or Error");
+                    const data = await response.json();
+                    buildGraph(data);
+                } catch (err) {
+                    console.error("Error fetching OSM data:", err);
+                    alert("Error de conexión o tiempo de espera. Prueba con un área más pequeña.");
+                } finally {
+                    const overlay = document.getElementById('loading-overlay');
+                    if (overlay) overlay.remove();
+                }
+            }
+
+            function buildGraph(data) {
+                streetGraph = {};
+                const nodesMap = {};
+                let streetCount = 0;
+
+                data.elements.forEach(el => {
+                    if (el.type === 'node') {
+                        nodesMap[el.id] = { lat: el.lat, lng: el.lon };
+                    }
+                });
+
+                data.elements.forEach(el => {
+                    if (el.type === 'way' && el.nodes) {
+                        const validWayNodes = el.nodes.filter(id => nodesMap[id]);
+                        if (validWayNodes.length < 2) return;
+                        streetCount++;
+
+                        const geometry = validWayNodes.map(id => [nodesMap[id].lat, nodesMap[id].lng]);
+                        L.polyline(geometry, { color: 'rgba(255,255,255,0.12)', weight: 1.5, interactive: false }).addTo(backgroundStreets);
+
+                        for (let i = 0; i < validWayNodes.length - 1; i++) {
+                            const u = validWayNodes[i], v = validWayNodes[i + 1];
+                            const nodeU = nodesMap[u], nodeV = nodesMap[v];
+                            const dist = map.distance([nodeU.lat, nodeU.lng], [nodeV.lat, nodeV.lng]);
+
+                            if (!streetGraph[u]) streetGraph[u] = { ...nodeU, neighbors: [] };
+                            if (!streetGraph[v]) streetGraph[v] = { ...nodeV, neighbors: [] };
+                            streetGraph[u].neighbors.push({ to: v, weight: dist });
+                            streetGraph[v].neighbors.push({ to: u, weight: dist });
+                        }
+                    }
+                });
+
+                // Actualizar estadísticas en UI
+                const nodeCount = Object.keys(streetGraph).length;
+                document.getElementById('res-val').innerHTML = `<span style="color:#2ecc71">${nodeCount}</span> Nodes | <span style="color:#2ecc71">${streetCount}</span> Streets`;
+
+                map.off('click');
+                map.on('click', (e) => handleMapClick(e.latlng));
+            }
+
+            function handleMapClick(latlng) {
+                if (isRunning || !Object.keys(streetGraph).length) return;
+
+                if (lastBBox && !lastBBox.contains(latlng)) {
+                    alert("Seleccionaste un punto fuera del área cargada. Pulsa 'SYNC CURRENT AREA' para esta zona.");
+                    return;
+                }
+
+                let closestId = null;
+                let minDist = Infinity;
+
+                // Si ya tenemos inicio, solo buscamos nodos alcanzables para el destino
+                const pool = (startNode && reachableNodes.size > 0) ? Array.from(reachableNodes) : Object.keys(streetGraph);
+
+                pool.forEach(id => {
+                    const node = streetGraph[id];
+                    const d = map.distance(latlng, [node.lat, node.lng]);
+                    if (d < minDist) { minDist = d; closestId = id; }
+                });
+
+                if (closestId && minDist < 1000) {
+                    handleNodeClick(closestId);
+                } else {
+                    alert("No se encontró una calle válida cerca. Intenta dentro de la zona sincronizada.");
+                }
+            }
+
+            function handleNodeClick(id) {
+                const node = streetGraph[id];
+                if (!startNode) {
+                    startNode = id;
+                    calculateReachableSet(id);
+                    L.circleMarker([node.lat, node.lng], { radius: 10, fillColor: '#2ecc71', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                } else if (!endNode && id !== startNode) {
+                    endNode = id;
+                    L.circleMarker([node.lat, node.lng], { radius: 10, fillColor: '#e74c3c', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                    runPrecalc();
+                }
+            }
+
+            function calculateReachableSet(start) {
+                reachableNodes = new Set([start]);
+                let q = [start];
+                while (q.length > 0) {
+                    let curr = q.shift();
+                    for (let edge of streetGraph[curr].neighbors) {
+                        if (!reachableNodes.has(edge.to)) {
+                            reachableNodes.add(edge.to);
+                            q.push(edge.to);
+                        }
+                    }
+                }
+                console.log("Área alcanzable calculada:", reachableNodes.size, "nodos.");
+            }
+
+            function runPrecalc() {
+                const type = document.getElementById('algo-type').value;
+                explorationOrder = [];
+                explorationEdges = {}; // Optimizado: Map de nodeId -> Array de edges
+                finalPath = [];
+                let visited = new Set();
+
+                const heuristic = (nId) => {
+                    const n = streetGraph[nId], t = streetGraph[endNode];
+                    return map.distance([n.lat, n.lng], [t.lat, t.lng]);
+                };
+
+                const addEdge = (from, to) => {
+                    if (!explorationEdges[to]) explorationEdges[to] = [];
+                    explorationEdges[to].push(from);
+                };
+
+                if (type === 'bfs') {
+                    let queue = [{ node: startNode, path: [startNode] }];
+                    visited.add(startNode);
+                    while (queue.length > 0) {
+                        let current = queue.shift();
+                        explorationOrder.push(current.node);
+                        if (current.node === endNode) { finalPath = current.path; break; }
+
+                        for (let edge of streetGraph[current.node].neighbors) {
+                            if (!visited.has(edge.to)) {
+                                visited.add(edge.to);
+                                addEdge(current.node, edge.to);
+                                queue.push({ node: edge.to, path: [...current.path, edge.to] });
+                            }
+                        }
+                    }
+                } else if (type === 'dfs') {
+                    let stack = [{ node: startNode, path: [startNode] }];
+                    while (stack.length > 0) {
+                        let current = stack.pop();
+                        if (visited.has(current.node)) continue;
+                        visited.add(current.node);
+                        explorationOrder.push(current.node);
+                        if (current.node === endNode) { finalPath = current.path; break; }
+
+                        for (let edge of streetGraph[current.node].neighbors) {
+                            if (!visited.has(edge.to)) {
+                                addEdge(current.node, edge.to);
+                                stack.push({ node: edge.to, path: [...current.path, edge.to] });
+                            }
+                        }
+                    }
+                } else { // A*
+                    let openSet = [{ node: startNode, path: [startNode], g: 0, f: heuristic(startNode) }];
+                    while (openSet.length > 0) {
+                        openSet.sort((a, b) => a.f - b.f);
+                        let current = openSet.shift();
+                        if (visited.has(current.node)) continue;
+                        visited.add(current.node);
+                        explorationOrder.push(current.node);
+                        if (current.node === endNode) { finalPath = current.path; break; }
+
+                        for (let edge of streetGraph[current.node].neighbors) {
+                            if (!visited.has(edge.to)) {
+                                addEdge(current.node, edge.to);
+                                let g = current.g + edge.weight;
+                                openSet.push({ node: edge.to, path: [...current.path, edge.to], g, f: g + heuristic(edge.to) });
+                            }
+                        }
+                    }
+                }
+
+                if (finalPath.length === 0) {
+                    alert("No route found between these points in the current street network.");
+                }
+
+                document.getElementById('anim-progress').max = explorationOrder.length;
+                document.getElementById('anim-progress').value = 0;
+                currentIndex = 0;
+            }
+
+            function startAnimation() {
+                if (explorationOrder.length === 0) return;
+                isRunning = true;
+                togglePlayIcon(true);
+                const speed = 101 - document.getElementById('anim-speed').value;
+
+                animationTimer = setInterval(() => {
+                    if (currentIndex >= explorationOrder.length) {
+                        stopAnimation();
+                        drawFinalPath();
+                        return;
+                    }
+
+                    const id = explorationOrder[currentIndex];
+                    if (id !== startNode && id !== endNode) {
+                        const node = streetGraph[id];
+                        L.circleMarker([node.lat, node.lng], { radius: 2, fillColor: '#2ecc71', color: '#2ecc71', fillOpacity: 0.6, weight: 0 }).addTo(explorationLayers);
+                    }
+
+                    // Optimización: acceso directo a aristas por el nodo destino
+                    const fromNodes = explorationEdges[id] || [];
+                    fromNodes.forEach(fromId => {
+                        const from = streetGraph[fromId], to = streetGraph[id];
+                        L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: 'rgba(46, 204, 113, 0.4)', weight: 2 }).addTo(explorationLayers);
+                    });
+
+                    currentIndex++;
+                    document.getElementById('anim-progress').value = currentIndex;
+                }, speed);
+            }
+
+            function drawFinalPath() {
+                if (finalPath.length === 0) return;
+                const latlngs = finalPath.map(id => [streetGraph[id].lat, streetGraph[id].lng]);
+                L.polyline(latlngs, { color: '#e74c3c', weight: 6, opacity: 1, lineCap: 'round', shadowBlur: 10, shadowColor: '#e74c3c' }).addTo(pathLayer);
+
+                // Asegurar que el destino esté visible arriba
+                const node = streetGraph[endNode];
+                L.circleMarker([node.lat, node.lng], { radius: 10, fillColor: '#e74c3c', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(pathLayer);
+            }
+
+            function stopAnimation() {
+                isRunning = false;
+                clearInterval(animationTimer);
+                togglePlayIcon(false);
+            }
+
+            function togglePlayIcon(play) {
+                document.getElementById('play-icon').style.display = play ? 'none' : 'block';
+                document.getElementById('pause-icon').style.display = play ? 'block' : 'none';
+            }
+
+            document.getElementById('play-btn').onclick = () => {
+                if (isRunning) stopAnimation();
+                else {
+                    // Si ya terminó, reiniciar desde el principio
+                    if (currentIndex >= explorationOrder.length && explorationOrder.length > 0) {
+                        currentIndex = 0;
+                        explorationLayers.clearLayers();
+                        pathLayer.clearLayers();
+
+                        // Re-dibujar inicio y fin
+                        const nStart = streetGraph[startNode], nEnd = streetGraph[endNode];
+                        L.circleMarker([nStart.lat, nStart.lng], { radius: 10, fillColor: '#2ecc71', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                        L.circleMarker([nEnd.lat, nEnd.lng], { radius: 10, fillColor: '#e74c3c', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                    }
+                    startAnimation();
+                }
+            };
+
+            document.getElementById('anim-progress').oninput = (e) => {
+                if (isRunning) stopAnimation();
+                currentIndex = parseInt(e.target.value);
+                redrawAnimationToCurrent();
+            };
+
+            function redrawAnimationToCurrent() {
+                explorationLayers.clearLayers();
+                pathLayer.clearLayers();
+
+                // Re-dibujar puntos de control
+                if (startNode) {
+                    const n = streetGraph[startNode];
+                    L.circleMarker([n.lat, n.lng], { radius: 10, fillColor: '#2ecc71', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                }
+                if (endNode) {
+                    const n = streetGraph[endNode];
+                    L.circleMarker([n.lat, n.lng], { radius: 10, fillColor: '#e74c3c', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                }
+
+                for (let i = 0; i < currentIndex; i++) {
+                    const id = explorationOrder[i];
+                    if (id !== startNode && id !== endNode) {
+                        const node = streetGraph[id];
+                        L.circleMarker([node.lat, node.lng], { radius: 2, fillColor: '#2ecc71', color: '#2ecc71', fillOpacity: 0.6, weight: 0 }).addTo(explorationLayers);
+                    }
+                    const fromNodes = explorationEdges[id] || [];
+                    fromNodes.forEach(fromId => {
+                        const from = streetGraph[fromId], to = streetGraph[id];
+                        L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: 'rgba(46, 204, 113, 0.4)', weight: 2 }).addTo(explorationLayers);
+                    });
+                }
+                if (currentIndex >= explorationOrder.length && explorationOrder.length > 0) drawFinalPath();
+            }
+
+            document.getElementById('algo-type').addEventListener('change', () => {
+                if (startNode && endNode) {
+                    stopAnimation();
+                    explorationLayers.clearLayers();
+                    pathLayer.clearLayers();
+
+                    // Re-dibujar inicio y fin
+                    const nStart = streetGraph[startNode], nEnd = streetGraph[endNode];
+                    L.circleMarker([nStart.lat, nStart.lng], { radius: 10, fillColor: '#2ecc71', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+                    L.circleMarker([nEnd.lat, nEnd.lng], { radius: 10, fillColor: '#e74c3c', color: '#fff', weight: 3, fillOpacity: 1 }).addTo(explorationLayers);
+
+                    runPrecalc();
+                }
+            });
+
+            document.getElementById('clear-btn').onclick = () => location.reload();
+            document.getElementById('sync-btn').onclick = () => {
+                stopAnimation();
+                fetchRealStreets();
+            };
+
+            // --- LÓGICA DE SIDEBAR COLAPSABLE ---
+            const sidebar = document.getElementById('sidebar-menu');
+            const toggleBtn = document.getElementById('toggle-sidebar');
+
+            function toggleSidebar() {
+                sidebar.classList.toggle('hidden');
+                // Forzar el mapa a redimensionarse tras la transición
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 400);
+            }
+
+            toggleBtn.onclick = toggleSidebar;
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key.toLowerCase() === 'r') location.reload();
+                if (e.key.toLowerCase() === 'm') toggleSidebar();
+            });
+
+            function clearMap() {
+                explorationLayers.clearLayers();
+                pathLayer.clearLayers();
+                startNode = null; endNode = null; stopAnimation();
+                currentIndex = 0;
+                explorationOrder = [];
+                explorationEdges = {};
+                reachableNodes = new Set(); // Limpiar alcanzables
+                document.getElementById('anim-progress').value = 0;
+            }
+
+            // Ya no cargamos en 'moveend' porque causa errores al resetear el estado constantemente.
+            // El usuario debe sincronizar o cargamos solo una vez al inicio.
+            map.on('load', () => { setTimeout(fetchRealStreets, 500); });
+
+            // Cargar calles una vez al inicio cuando el mapa esté listo
+            setTimeout(fetchRealStreets, 1000);
+        </script>
+</body>
+
+</html>
